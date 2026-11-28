@@ -869,6 +869,11 @@ hist(RWNNGP.MCMCeff / RWid.MCMCeff, main = "Efficiency Ratio (RW_NN_GP / Individ
      col = "#2166AC", 
      border = "white")
 median(RWNNGP.MCMCeff / RWid.MCMCeff)
+
+# Same chain, so the effective sample size per node is identical;
+# the efficiency gain is therefore the run-time ratio.
+all.equal(omega.post.RWNNGP$n.eff, omega.post.RWid$n.eff)
+RW_time[3] / RWNNGP_time[3]
 ```
 
 The results highlight the massive practical utility of `RW_NN_GP`. By combining the mixing properties of single-node updates with highly optimized localized likelihood evaluations, the `RW_NN_GP` sampler is approximately **4 times more efficient** than the standard individual `RW` sampler, and orders of magnitude more efficient than the default blocking method.
@@ -944,7 +949,7 @@ Consequently, prediction scales as $(\mathcal{O}(Pk^3))$, making posterior spati
 
 ### 6.2 Executing the Prediction Loop
 
-We iterate through each of our $P = 100$ held-out prediction locations. For every location, we loop through the saved post-burnin MCMC samples to draw a realization of the latent spatial term, convert it to a Poisson intensity ($\lambda$), and generate an out-of-sample count prediction via `rpois()`.
+For each of the P = 100 held-out locations, a single call to `NNGP.pred()` draws the latent spatial term for all saved posterior samples at once; we convert it to a Poisson intensity and generate an out-of-sample count with `rpois()`
 
 ```{r, eval=run_mcmc}
 #| label: NNGP_predict
@@ -952,44 +957,33 @@ We iterate through each of our $P = 100$ held-out prediction locations. For ever
 set.seed(1)
 
 # 1. Isolate the out-of-sample prediction coordinates
-coords.predict <- Neighbors_full$coords_sorted[y.df$type =="P",1:2]
+coords.predict <- Neighbors_full$coords_sorted[y.df$type == "P", 1:2]
 
-# 2. Extract and format posterior samples into a matrix
-samples <- mcmc(do.call(rbind, samples.RWNNGP))
+# 2. Posterior draws as plain vectors/matrices (draws x nodes)
+samples   <- mcmc(do.call(rbind, samples.RWNNGP))
+omega.mat <- as.matrix(samples[, paste0("omega[", 1:N, "]")])
+mu0       <- as.numeric(samples[, "mu0"])
+rho       <- as.numeric(samples[, "rho"])
+sigma2    <- as.numeric(samples[, "sigma2"])
 
-# Initialize storage matrix for predictions (MCMC samples x Prediction Locations)
-MCMC_nsamples = dim(samples)[1]
-y.pred = matrix(0, nrow = MCMC_nsamples, P)
+# Storage (MCMC samples x prediction locations)
+MCMC_nsamples <- nrow(omega.mat)
+y.pred <- matrix(0, nrow = MCMC_nsamples, ncol = P)
 
-
-# 3. Predict sequentially across all testing locations
+# 3. One call per prediction location: all posterior draws are predicted together
 for (i in 1:P) {
   
-  new_loc <- coords.predict[i,]
+  # Latent spatial effect at location i, one value per posterior draw
+  # (Finley et al. 2019, Algorithm 2; neighbor search done once for this location)
+  omega.pred <- NNGP.pred(x0 = unlist(coords.predict[i, ]),
+                          coords_sorted = coords.sorted.train,
+                          rho = rho, sigma2 = sigma2,
+                          w.x0.all = omega.mat, k = k)
   
-  for (mc in 1:MCMC_nsamples) {
-    
-    # Extract parameter values for the current MCMC iteration
-    mc.mu0 = samples[mc,"mu0"]
-    mc.rho = samples[mc,"rho"]
-    mc.sigma2 = samples[mc, "sigma2"]
-    
-    # Extract the full spatial random effects vector for this iteration
-    mc.omega = samples[mc, paste0("omega[",1:N,"]" )]
-    
-    # Fast conditional prediction via our package backend (Finley et al. 2019 Algorithm 2)
-    omega.pred  <- NNGP.pred(x0 = new_loc,coords_sorted = coords.sorted.train,
-                             rho = mc.rho, sigma2 = mc.sigma2,
-                             w.x0.all = mc.omega, k = k)
-    
-    # Map back to the Poisson likelihood framework
-    lambda.pred <- exp(mc.mu0 + omega.pred)
-    y.pred[mc, i] <- rpois(1, lambda.pred)
-    
-  }
-  
-  
+  # Map back to the Poisson likelihood framework
+  y.pred[, i] <- rpois(MCMC_nsamples, exp(mu0 + omega.pred))
 }
+
 
 ```
 
