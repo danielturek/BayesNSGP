@@ -864,11 +864,10 @@ hist(RWNNGP.MCMCeff / RWblock.MCMCeff, main = "Efficiency Ratio (RW_NN_GP / RW_b
      border = "white")
 median(RWNNGP.MCMCeff / RWblock.MCMCeff) 
 
-# Relative efficiency compared to the standard individual RW
-hist(RWNNGP.MCMCeff / RWid.MCMCeff, main = "Efficiency Ratio (RW_NN_GP / Individual RW)",
-     col = "#2166AC", 
-     border = "white")
-median(RWNNGP.MCMCeff / RWid.MCMCeff)
+# Same chain, so the effective sample size per node is identical;
+# the efficiency gain is therefore the run-time ratio.
+all.equal(omega.post.RWNNGP$n.eff, omega.post.RWid$n.eff)
+RW_time[3] / RWNNGP_time[3]
 ```
 
 The results highlight the massive practical utility of `RW_NN_GP`. By combining the mixing properties of single-node updates with highly optimized localized likelihood evaluations, the `RW_NN_GP` sampler is approximately **4 times more efficient** than the standard individual `RW` sampler, and orders of magnitude more efficient than the default blocking method.
@@ -901,7 +900,7 @@ The performance metrics across our $N = 900$ training locations are summarized b
 | Sampling Strategy | Relative Runtime | Convergence Success ($\hat{R} \le 1.2$) | Median MCMC Efficiency (ESS / Sec) | Relative Efficiency Gain |
 |:--------------|:-------------:|:-------------:|:-------------:|:-------------:|
 | **1. Default `RW_block`** | **1x** (Fastest per step) | \~10.1% | Baseline | Baseline (1x) |
-| **2. Individual `RW`** | \~7.8x Slower | \~100% | Higher | \~16.4x More Efficient |
+| **2. Individual `RW`** | \~7.9x Slower | \~100% | Higher | \~16.4x More Efficient |
 | **3. Custom `RW_NN_GP`** | \~1.9x Slower | \~100% | **Highest** | **\~69x More Efficient** |
 
 ### Key Takeaways
@@ -1048,6 +1047,8 @@ A median relative bias close to zero demonstrates that the NNGP local approximat
 In this vignette, we demonstrated how to construct, fit, and predict from a Nearest-Neighbor Gaussian Process (NNGP) model in `NIMBLE` using `BayesNSGP`. By replacing dense covariance calculations with sparse local neighborhood operations, NNGPs provide a computationally efficient alternative to traditional Gaussian processes while preserving the dominant spatial dependence structure.
 
 Through a spatial Poisson GLM example, we showed how to build neighborhood graphs, embed NNGP densities directly within BUGS code, compare alternative MCMC sampling strategies, and perform out-of-sample spatial prediction. The results highlight the substantial gains in sampling efficiency that can be achieved by exploiting the local conditional structure of the NNGP. Although the example focused on a simple count model, the same workflow extends naturally to a broad range of hierarchical ecological models, including occupancy, abundance, and integrated population models.
+
+These components were developed for, and are already used in, the spatially explicit integrated population model (sIPM) of @ketwaroo2026sipm. The sIPM joins count and capture–recapture data from many sampling locations to estimate spatio-temporal demographic rates such as apparent survival and recruitment. There the NNGP models residual spatial autocorrelation and generates spatial predictions in an analysis of Gray Catbird (*Dumetella carolinensis*) data from the North American Breeding Bird Survey and the Monitoring Avian Productivity and Survivorship program along the eastern coast of North America. This is the case the design targets: a latent spatial field embedded in a large, custom, non-Gaussian hierarchical model that the packages discussed above cannot express, sampled node by node across many thousands of MCMC iterations. The published analysis used an earlier standalone version of these functions. In a re-run of the case study with the package, the `RW_NN_GP` sampler gave the same posterior means of survival and recruitment as the scalar random-walk sampler and ran 2.2 times faster (analysis repository: <https://github.com/Fabian-Ketwaroo/Spatial_Integrated_Population_models>).
 
 ## Contact
 
