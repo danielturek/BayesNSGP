@@ -93,7 +93,14 @@ approximations, but are not Bayesian. `R-INLA` [@rue2009approximate;
 @lindgren2011explicit] supports very large latent Gaussian models
 through a stochastic partial differential equation representation, but
 is restricted to the latent Gaussian model class and does not give the
-user control over the sampling algorithm.
+user control over the sampling algorithm. `spOccupancy`
+[@doser2022spoccupancy] and `spAbundance` [@doser2024spabundance] use
+NNGPs for spatial occupancy, N-mixture, distance-sampling and abundance
+models, but only within those model classes: the spatial process cannot
+be placed in a user-written hierarchical model. `nimbleHMC`
+[@turek2024nimblehmc] adds Hamiltonian Monte Carlo samplers to NIMBLE for continuous nodes; 
+they need derivatives of the model calculations, which the NNGP distributions in `BayesNSGP` do not yet provide.
+RW_NN_GP needs no derivatives and works in any NIMBLE model.
 
 `BayesNSGP` [@risser2020bayesian] already contains an NNGP
 approximation, available through `nsgpModel()` for (non)stationary GP
@@ -193,6 +200,14 @@ out-of-sample predictive counts at the 100 held-out locations had a
 median relative bias of $0.027$. Because the per-update cost depends on
 $k$ and not $M$, we expect the advantage to grow with dataset size.
 
+The NNGP approximates the full GP; the local update is exact with
+respect to the NNGP posterior, not the full GP. The benchmark uses one
+simulated dataset, one seed and one machine, so timings are indicative.
+Single-node updates make each update cheap but do not remove posterior
+dependence between neighbouring nodes and the hyperparameters: in our
+re-run of the sIPM case study, R-hat stayed above 1.1 for some spatial
+effects with both the scalar and the local-update sampler.
+
 These components were developed for, and are already used in, the
 spatially explicit integrated population model (sIPM) of
 @ketwaroo2026sipm. The sIPM joins count and capture–recapture data from
@@ -232,6 +247,9 @@ responsible for its accuracy.
 
 We thank the developers of `NIMBLE` for an extensible design that made
 this contribution possible, Jaume Badia for testing the code, and
-Michael Schaub for reading the manuscript. This work was supported by
+Michael Schaub for reading the manuscript. BayesNSGP was originally developed by Risser and Turek
+[@risser2020bayesian]; the NNGP components described here were
+contributed by the authors. This work was supported by
 the Swiss National Science Foundation (grant 215689). The funder had no
 involvement in the design, implementation or reporting of the software.
+
