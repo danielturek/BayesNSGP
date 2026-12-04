@@ -256,7 +256,7 @@ To maximize efficiency, we do not want to construct or store the massive, mostly
 For a specified length scale ($\rho$) and process variance ($\sigma^2$), the rows of this matrix map out as follows:
 
 | Row index ($i$) | Columns $1$ to $k$ | Column $k+1$ |
-|:---|:---|:---|
+|:-----------------------|:-----------------------|:-----------------------|
 | **Location** $1$ | Neighbor Weights ($A_{1, j \in S(s_1)}$) | Conditional Variance ($D_{11}$) |
 | **Location** $2$ | Neighbor Weights ($A_{2, j \in S(s_2)}$) | Conditional Variance ($D_{22}$) |
 | **Location** $M$ | Neighbor Weights ($A_{M, j \in S(s_M)}$) | Conditional Variance ($D_{MM}$) |
@@ -864,21 +864,15 @@ hist(RWNNGP.MCMCeff / RWblock.MCMCeff, main = "Efficiency Ratio (RW_NN_GP / RW_b
      border = "white")
 median(RWNNGP.MCMCeff / RWblock.MCMCeff) 
 
-# Relative efficiency compared to the standard individual RW
-hist(RWNNGP.MCMCeff / RWid.MCMCeff, main = "Efficiency Ratio (RW_NN_GP / Individual RW)",
-     col = "#2166AC", 
-     border = "white")
-median(RWNNGP.MCMCeff / RWid.MCMCeff)
-
 # Same chain, so the effective sample size per node is identical;
 # the efficiency gain is therefore the run-time ratio.
 all.equal(omega.post.RWNNGP$n.eff, omega.post.RWid$n.eff)
 RW_time[3] / RWNNGP_time[3]
 ```
 
-The results highlight the massive practical utility of `RW_NN_GP`. By combining the mixing properties of single-node updates with highly optimized localized likelihood evaluations, the `RW_NN_GP` sampler is approximately **4 times more efficient** than the standard individual `RW` sampler, and orders of magnitude more efficient than the default blocking method.
+The results highlight the massive practical utility of `RW_NN_GP`. By combining the mixing properties of single-node updates with highly optimized localized likelihood evaluations, the `RW_NN_GP` sampler is approximately **4.2 times more efficient** than the standard individual `RW` sampler, and orders of magnitude more efficient than the default blocking method.
 
-**Note on Scalability:** Because the local evaluation cost of `RW_NN_GP` depends strictly on the neighbor size $k$ rather than the data size $M$, this efficiency advantage will grow exponentially as the number of spatial locations increases.
+Note on scalability: The local update costs $\mathcal{O}(k)$ per node, whereas the generic update re-evaluates the full density, so we expect the advantage to grow with the number of locations; we have not benchmarked this beyond N = 900.
 
 ### 5.3.4 Validation of Posterior Means
 
@@ -895,7 +889,7 @@ median(rb.NNGP)
 median(rb.idRW)
 ```
 
-The near-identical bias metrics confirm that `RW_NN_GP` targets the exact same mathematical posterior distribution as standard implementations, granting you identical statistical inference at a fraction of the computational runtime.
+The near-identical bias metrics confirm that `RW_NN_GP` targets the same NNGP posterior as the standard implementations; the NNGP itself approximates the full Gaussian process, granting you identical statistical inference at a fraction of the computational runtime.
 
 ## 5.3.5 Summary of Results
 
@@ -904,9 +898,9 @@ To provide a clear picture of the performance trade-offs across the three sampli
 The performance metrics across our $N = 900$ training locations are summarized below:
 
 | Sampling Strategy | Relative Runtime | Convergence Success ($\hat{R} \le 1.2$) | Median MCMC Efficiency (ESS / Sec) | Relative Efficiency Gain |
-|:---|:--:|:--:|:--:|:--:|
+|:--------------|:-------------:|:-------------:|:-------------:|:-------------:|
 | **1. Default `RW_block`** | **1x** (Fastest per step) | \~10.1% | Baseline | Baseline (1x) |
-| **2. Individual `RW`** | \~7.8x Slower | \~100% | Higher | \~16.4x More Efficient |
+| **2. Individual `RW`** | \~7.9x Slower | \~100% | Higher | \~16.4x More Efficient |
 | **3. Custom `RW_NN_GP`** | \~1.9x Slower | \~100% | **Highest** | **\~69x More Efficient** |
 
 ### Key Takeaways
@@ -1042,6 +1036,22 @@ A median relative bias close to zero demonstrates that the NNGP local approximat
 In this vignette, we demonstrated how to construct, fit, and predict from a Nearest-Neighbor Gaussian Process (NNGP) model in `NIMBLE` using `BayesNSGP`. By replacing dense covariance calculations with sparse local neighborhood operations, NNGPs provide a computationally efficient alternative to traditional Gaussian processes while preserving the dominant spatial dependence structure.
 
 Through a spatial Poisson GLM example, we showed how to build neighborhood graphs, embed NNGP densities directly within BUGS code, compare alternative MCMC sampling strategies, and perform out-of-sample spatial prediction. The results highlight the substantial gains in sampling efficiency that can be achieved by exploiting the local conditional structure of the NNGP. Although the example focused on a simple count model, the same workflow extends naturally to a broad range of hierarchical ecological models, including occupancy, abundance, and integrated population models.
+
+These components were developed for, and are already used in, the spatially explicit integrated population model (sIPM) of @ketwaroo2026sipm. The sIPM joins count and capture–recapture data from many sampling locations to estimate spatio-temporal demographic rates such as apparent survival and recruitment. There the NNGP models residual spatial autocorrelation and generates spatial predictions in an analysis of Gray Catbird (*Dumetella carolinensis*) data from the North American Breeding Bird Survey and the Monitoring Avian Productivity and Survivorship program along the eastern coast of North America. This is the case the design targets: a latent spatial field embedded in a large, custom, non-Gaussian hierarchical model that the packages discussed above cannot express, sampled node by node across many thousands of MCMC iterations. The published analysis used an earlier standalone version of these functions. In a re-run of the case study with the package, the `RW_NN_GP` sampler gave the same posterior means of survival and recruitment as the scalar random-walk sampler and ran 2.2 times faster (analysis repository: <https://github.com/Fabian-Ketwaroo/Spatial_Integrated_Population_models>).
+
+
+
+## Reproducibility
+
+All simulated data, initial values and MCMC chains use fixed seeds (`set.seed(1)`,
+`set.seed(2)`, `setSeed = TRUE` in `runMCMC()`). By default (`run_mcmc <- FALSE`) the
+vignette loads the saved MCMC output in <https://github.com/danielturek/BayesNSGP/tree/master/vignette/cache>; set `run_mcmc <- TRUE` to
+regenerate the chains. The cached chains were generated with [R 4.4.2, nimble 1.4.1,
+BayesNSGP 0.3.1, on Macbook Pro (2024, Apple M4 Max)], single core, and timings depend on that machine.
+
+```{r}
+sessionInfo()
+```
 
 ## Contact
 
