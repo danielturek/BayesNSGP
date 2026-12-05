@@ -22,7 +22,7 @@ affiliations:
     index: 1
   - name: Lafayette College, Easton, PA, United States
     index: 2
-date: 3 December 2026
+date: 5 December 2026
 bibliography: paper.bib
 editor_options: 
   markdown: 
@@ -44,12 +44,12 @@ cost grows linearly in $M$.
 
 This paper describes new NNGP functionality added to the `BayesNSGP`
 package [@risser2020bayesian] for the `NIMBLE` probabilistic programming
-system [@devalpine2017programming]. The additions let a user build the
-neighbor structure for a set of coordinates, simulate a spatial surface,
-insert an NNGP-distributed spatial random effect directly into a
-hierarchical model written in the BUGS language, sample it with a
-purpose-built Markov chain Monte Carlo (MCMC) algorithm, and predict at
-unobserved locations. The spatial process is formulated as a
+system [@devalpine2017programming]. The additions let a user
+build the neighbor structure for a set of coordinates (`computeNeighbors()`), 
+simulate a spatial surface (`rmnorm_NN_GP()`), insert an NNGP-distributed spatial 
+random effect directly into a hierarchical model written in the BUGS language (`dmnorm_NN_GP()`), 
+sample it with a purpose-built Markov chain Monte Carlo (MCMC) algorithm (`RW_NN_GP`), 
+and predict at unobserved locations (`NNGP.pred()`). The spatial process is formulated as a
 user-defined probability distribution. It can therefore be combined with
 any likelihood expressible in the BUGS language: count, occupancy,
 capture–recapture, disease-prevalence and integrated models.
@@ -100,8 +100,8 @@ models, but only within those model classes: the spatial process cannot
 be placed in a user-written hierarchical model. `nimbleHMC`
 [@turek2024nimblehmc] adds Hamiltonian Monte Carlo samplers to `NIMBLE`
 for continuous nodes; they need derivatives of the model calculations,
-which the NNGP distributions in `BayesNSGP` do not yet provide.
-`RW_NN_GP` needs no derivatives and works in any `NIMBLE` model.
+which the NNGP distributions in `BayesNSGP` do not yet provide. The
+`RW_NN_GP` sampler described below needs no derivatives and works in any `NIMBLE` model.
 
 `BayesNSGP` [@risser2020bayesian] already contains an NNGP
 approximation, available through `nsgpModel()` for (non)stationary GP
@@ -116,8 +116,7 @@ user who writes such a model by hand with the existing density receives
 package, we contribute to `BayesNSGP` a complementary, user-facing layer
 for the stationary case, to be composed by hand inside BUGS code,
 together with the simulation, sampling and prediction machinery that a
-latent-field formulation requires. The new functions, `dmnorm_NN_GP()`,
-`rmnorm_NN_GP()`, `RW_NN_GP` and `NNGP.pred()`, coexist with the
+latent-field formulation requires. The new functions coexist with the
 package's existing functions.
 
 # Software design
@@ -162,7 +161,7 @@ starting values.
 **A sampler that exploits the directed acyclic graph.** A generic scalar
 random-walk sampler must reevaluate the full spatial density after each
 individual scalar proposal, which is $\mathcal{O}(M)$.
-`sampler_RW_NN_GP()` instead recognises that changing $\omega_i$ alters
+`sampler_RW_NN_GP` instead recognises that changing $\omega_i$ alters
 only its own conditional density and those of its *reverse* neighbors —
 the nodes that condition on it. This local graph is resolved once, at
 MCMC configuration time, so the compiled sampler performs an
@@ -170,7 +169,7 @@ $\mathcal{O}(k^2)$ update independent of $M$. Proposal scales adapt
 following @shaby2011exploring. The sampler must be assigned node by
 node, with the neighbor matrix supplied.
 
-Prediction is handled as a post-processing step by `NNGP.pred()`, which
+**Prediction** is handled as a post-processing step by `NNGP.pred()`, which
 follows Algorithm 2 of @finley2019efficient: for each new location it
 finds the $k$ nearest training neighbors under the same ordering rule,
 and draws are generated using the resulting univariate conditional
