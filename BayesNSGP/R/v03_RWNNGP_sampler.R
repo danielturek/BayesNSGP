@@ -197,6 +197,7 @@ mcmc_determineCalcAndCopyNodes <- get('mcmc_determineCalcAndCopyNodes', envir = 
 #' \itemize{
 #'   \item \code{AD}: Character (default \code{"AD"}). The name of the matrix containing the NNGP coefficients within the NIMBLE model object.
 #'   \item \code{neighbors.id}: Character (default \code{"neighbors.id"}). The name of the forward neighbor matrix within the NIMBLE model object.
+#'   \item \code{mu}: Character (default \code{"mu"}). The name of the variable in the NIMBLE model that holds the mean vector of the NNGP node (the \code{mu} argument of \code{dmnorm_NN_GP}). It is subtracted from the field when the residuals are computed, so it may be non-zero.
 #'   \item \code{adaptive}: Logical (default \code{TRUE}). Whether to use an adaptive step-size procedure.
 #'   \item \code{adaptInterval}: Integer (default \code{200}). Number of iterations between adaptive adjustments.
 #'   \item \code{scale}: Numeric (default \code{1}). Initial scale/standard deviation for the random walk proposal.
@@ -256,11 +257,15 @@ sampler_RW_NN_GP <- nimbleFunction(
         # NNGP control
         AD                  <- extractControlElement(control, 'AD', "AD" )
         neighbors.id        <- extractControlElement(control, 'neighbors.id', "neighbors.id" )
+        mu.name             <- extractControlElement(control, 'mu', "mu" )   # name of the model variable holding the latent mean vector
         
         node_id              <- as.numeric(gsub("[^0-9]", "", target)) # The spatial location index of the target node
         N.neighbors <- apply(neighbors.id, 1, function(x){ sum(x != 0) }) # number of neighbors for each node
         k <- dim(neighbors.id)[2] # number of neighbors
         M <- dim(neighbors.id)[1] # number of spatial locations 
+        if(!(mu.name %in% model$getVarNames()))
+            stop("sampler_RW_NN_GP: the model has no variable named '", mu.name, "'. ",
+                 "Pass the name of the variable holding the mean of the NNGP node, e.g. control = list(mu = 'mu').")
         Dnodes <- paste0(AD,"[", 1:M, ",", k+1, "]") # extract D nodes
         
         Rneighbors.id      <- get_single_reverse_neighbors(node_id, neighbors.id)
@@ -273,6 +278,22 @@ sampler_RW_NN_GP <- nimbleFunction(
         
         ## node list generation
         targetAsScalar <- model$expandNodeNames(target, returnScalarComponents = TRUE)
+        
+        # Entries of the latent mean that one update touches: the target, its reverse
+        # neighbors (id), their forward neighbors and the target's forward neighbors.
+        # Reading only these keeps the update cost independent of M.
+        muIdx <- c(node_id, id, Fneighbors.id)
+        for (ii in id) if (N.neighbors[ii] > 0) muIdx <- c(muIdx, neighbors.id[ii, 1:N.neighbors[ii]])
+        muIdx   <- sort(unique(muIdx))
+        muNodes <- paste0(mu.name, "[", muIdx, "]")
+        nMu     <- length(muIdx)
+        # A mean supplied as a fixed constant is read once, here. A mean that is a node of the
+        # model (e.g. a deterministic function of regression coefficients) is re-read at every update.
+        muConst   <- model$getConstants()[[mu.name]]
+        muIsFixed <- length(model$expandNodeNames(paste0(mu.name, "[1]"))) == 0 &&
+                     is.numeric(muConst) && length(muConst) >= M
+        readMu    <- !muIsFixed
+        mu.fixed  <- if(muIsFixed) as.numeric(muConst)[1:M] else numeric(M)
         ccList <- mcmc_determineCalcAndCopyNodes(model, target)
         calcNodesNoSelf <- ccList$calcNodesNoSelf; copyNodesDeterm <- ccList$copyNodesDeterm; copyNodesStoch <- ccList$copyNodesStoch   # not used: calcNodes
         parentAsScalar <- model$expandNodeNames(model$expandNodeNames(target), returnScalarComponents = TRUE)
@@ -301,7 +322,12 @@ sampler_RW_NN_GP <- nimbleFunction(
         D <- values(model, Dnodes)
         
         # Get residuals 
-        z.id <- values(model, parentAsScalar)
+        mu.all <- mu.fixed
+        if(readMu) {
+            mu.vals <- values(model, muNodes)            # latent mean (only the entries used below)
+            for (ii in 1:nMu) mu.all[muIdx[ii]] <- mu.vals[ii]
+        }
+        z.id <- values(model, parentAsScalar) - mu.all   # centred field: x - mu
         
         #id = update_id
         N <- length(id)
@@ -352,12 +378,12 @@ sampler_RW_NN_GP <- nimbleFunction(
             
             AF <- values(model, AFnodes)  # residual for proposal i from forward neighbors
             
-            z.F <- values(model, parentAsScalar[Fneighbors.id] )
+            z.F <- values(model, parentAsScalar[Fneighbors.id] ) - mu.all[Fneighbors.id]
             
-            r_i_star <-  propValue - sum(AF* z.F )
+            r_i_star <-  propValue - mu.all[node_id] - sum(AF* z.F )
             
         } else {
-            r_i_star <-  propValue
+            r_i_star <-  propValue - mu.all[node_id]
         }
         
         
