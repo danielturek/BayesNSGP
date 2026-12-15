@@ -27,7 +27,9 @@ nngp_exact_posterior <- function(AD, n.id, mu, y, tau) {
 ## Run RW_NN_GP on  omega ~ NNGP(mu, AD), y_i ~ N(omega_i, tau^2)  and compare with the exact posterior.
 ## mean_as_node = FALSE: mu is a constant vector (read once by the sampler)
 ## mean_as_node = TRUE : mu is a deterministic node of the model (re-read at every update)
-check_exact_posterior <- function(mean_as_node) {
+## field: name of the latent field node (a name containing a digit, e.g. "omega2", tests the index parsing)
+check_exact_posterior <- function(mean_as_node, field = "omega") {
+  fld <- as.name(field)
   s <- nngp_test_setup(); M <- s$M; k <- s$k
   rho0 <- 0.3; sigma20 <- 1; tau <- 0.5
   AD0 <- computeAD(s$edist, s$nid.dist, s$n.id, rho0, sigma20, k)
@@ -38,23 +40,23 @@ check_exact_posterior <- function(mean_as_node) {
   y <- rnorm(M, omega0, tau)
   ex <- nngp_exact_posterior(AD0, s$n.id, mu, y, tau)
 
-  code <- if (mean_as_node) nimble::nimbleCode({
+  code <- if (mean_as_node) eval(bquote(nimble::nimbleCode({
     mu[1:N] <- b0 * xcov[1:N]
     AD[1:N, 1:(k + 1)] <- computeAD(edist[1:N, 1:N], nid.dist[1:N, 1:(k + 1)], n.id[1:N, 1:k], rho0, sigma20, k)
-    omega[1:N] ~ dmnorm_NN_GP(mu[1:N], AD[1:N, 1:(k + 1)], n.id[1:N, 1:k])
-    for (i in 1:N) y[i] ~ dnorm(omega[i], sd = tau)
-  }) else nimble::nimbleCode({
+    .(fld)[1:N] ~ dmnorm_NN_GP(mu[1:N], AD[1:N, 1:(k + 1)], n.id[1:N, 1:k])
+    for (i in 1:N) y[i] ~ dnorm(.(fld)[i], sd = tau)
+  }))) else eval(bquote(nimble::nimbleCode({
     AD[1:N, 1:(k + 1)] <- computeAD(edist[1:N, 1:N], nid.dist[1:N, 1:(k + 1)], n.id[1:N, 1:k], rho0, sigma20, k)
-    omega[1:N] ~ dmnorm_NN_GP(mu[1:N], AD[1:N, 1:(k + 1)], n.id[1:N, 1:k])
-    for (i in 1:N) y[i] ~ dnorm(omega[i], sd = tau)
-  })
+    .(fld)[1:N] ~ dmnorm_NN_GP(mu[1:N], AD[1:N, 1:(k + 1)], n.id[1:N, 1:k])
+    for (i in 1:N) y[i] ~ dnorm(.(fld)[i], sd = tau)
+  })))
   consts <- list(N = M, k = k, edist = s$edist, nid.dist = s$nid.dist, n.id = s$n.id,
                  rho0 = rho0, sigma20 = sigma20, tau = tau)
   if (mean_as_node) { consts$xcov <- xcov; consts$b0 <- b0 } else consts$mu <- mu
-  model <- nimble::nimbleModel(code, constants = consts, data = list(y = y), inits = list(omega = mu))
-  conf <- nimble::configureMCMC(model, monitors = "omega")
-  conf$removeSamplers("omega")
-  for (i in 1:M) conf$addSampler(target = paste0("omega[", i, "]"), type = "RW_NN_GP",
+  model <- nimble::nimbleModel(code, constants = consts, data = list(y = y), inits = setNames(list(mu), field))
+  conf <- nimble::configureMCMC(model, monitors = field)
+  conf$removeSamplers(field)
+  for (i in 1:M) conf$addSampler(target = paste0(field, "[", i, "]"), type = "RW_NN_GP",
                                  control = list(AD = "AD", neighbors.id = s$n.id, mu = "mu"))
   mcmc  <- nimble::buildMCMC(conf)
   cmod  <- nimble::compileNimble(model)
@@ -126,4 +128,26 @@ test_that("sampler_RW_NN_GP reproduces the generic RW chain when the latent mean
   }
   a <- run_chain("RW"); b <- run_chain("RW_NN_GP")
   expect_equal(b, a, tolerance = 1e-8)
+})
+
+test_that("sampler_RW_NN_GP finds the right node when the field name contains a digit", {
+  skip_on_cran(); skip_if_not_installed("nimble")
+  ## 'omega2[5]' used to be read as node 25 (all digits of the name were kept)
+  check_exact_posterior(mean_as_node = FALSE, field = "omega2")
+})
+
+test_that("sampler_RW_NN_GP stops with a clear message if the target is not a single indexed node", {
+  skip_on_cran(); skip_if_not_installed("nimble")
+  s <- nngp_test_setup(); M <- s$M; k <- s$k
+  code <- nimble::nimbleCode({
+    AD[1:N, 1:(k + 1)] <- computeAD(edist[1:N, 1:N], nid.dist[1:N, 1:(k + 1)], n.id[1:N, 1:k], rho0, sigma20, k)
+    omega[1:N] ~ dmnorm_NN_GP(mu[1:N], AD[1:N, 1:(k + 1)], n.id[1:N, 1:k])
+    for (i in 1:N) y[i] ~ dnorm(omega[i], sd = 0.5)
+  })
+  consts <- list(N = M, k = k, edist = s$edist, nid.dist = s$nid.dist, n.id = s$n.id,
+                 rho0 = 0.3, sigma20 = 1, mu = rep(0, M))
+  model <- nimble::nimbleModel(code, constants = consts, data = list(y = rnorm(M)), inits = list(omega = rep(0, M)))
+  conf <- nimble::configureMCMC(model); conf$removeSamplers("omega")
+  conf$addSampler(target = "omega", type = "RW_NN_GP", control = list(AD = "AD", neighbors.id = s$n.id, mu = "mu"))
+  expect_error(nimble::buildMCMC(conf), "single indexed node")
 })
