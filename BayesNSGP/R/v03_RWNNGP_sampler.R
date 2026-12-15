@@ -259,10 +259,16 @@ sampler_RW_NN_GP <- nimbleFunction(
         neighbors.id        <- extractControlElement(control, 'neighbors.id', "neighbors.id" )
         mu.name             <- extractControlElement(control, 'mu', "mu" )   # name of the model variable holding the latent mean vector
         
-        node_id              <- as.numeric(gsub("[^0-9]", "", target)) # The spatial location index of the target node
+        # The spatial location index of the target node: only the index inside the final
+        # brackets is used, so field names that contain digits (e.g. 'omega2[5]') are safe.
+        if(!grepl("\\[[0-9]+\\]$", target))
+            stop("sampler_RW_NN_GP: the target must be a single indexed node such as 'omega[5]', but got '", target, "'.")
+        node_id              <- as.numeric(sub(".*\\[([0-9]+)\\]$", "\\1", target))
         N.neighbors <- apply(neighbors.id, 1, function(x){ sum(x != 0) }) # number of neighbors for each node
         k <- dim(neighbors.id)[2] # number of neighbors
-        M <- dim(neighbors.id)[1] # number of spatial locations 
+        M <- dim(neighbors.id)[1] # number of spatial locations
+        if(node_id < 1 || node_id > M)
+            stop("sampler_RW_NN_GP: the index of target '", target, "' is outside 1:", M, ", the number of rows of neighbors.id.")
         if(!(mu.name %in% model$getVarNames()))
             stop("sampler_RW_NN_GP: the model has no variable named '", mu.name, "'. ",
                  "Pass the name of the variable holding the mean of the NNGP node, e.g. control = list(mu = 'mu').")
