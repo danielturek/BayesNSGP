@@ -40,7 +40,7 @@ even a few thousand sites can make a model impractical to fit. The
 nearest-neighbor Gaussian process [NNGP, @datta2016hierarchical] removes
 this bottleneck by letting each location depend on only a small number,
 $k$, of nearby locations, which yields a valid probability model whose
-cost grows linearly in $M$.
+density evaluation cost grows linearly in $M$.
 
 This paper describes new NNGP functionality added to the `BayesNSGP`
 package [@risser2020bayesian] for the `NIMBLE` probabilistic programming
@@ -164,8 +164,8 @@ individual scalar proposal, which is $\mathcal{O}(M)$.
 `sampler_RW_NN_GP` instead recognises that changing $\omega_i$ alters
 only its own conditional density and those of its *reverse* neighbors —
 the nodes that condition on it. This local graph is resolved once, at
-MCMC configuration time, so the compiled sampler performs an
-$\mathcal{O}(k^2)$ update independent of $M$. Proposal scales adapt
+MCMC configuration time, so the arithmetic of each compiled update is
+$\mathcal{O}(k^2)$, independent of $M$. Proposal scales adapt
 following @shaby2011exploring. The sampler must be assigned node by
 node, with the neighbor matrix supplied.
 
@@ -196,7 +196,7 @@ NNGP approximates the full Gaussian process, and `RW_NN_GP` targets the
 NNGP posterior, not the full-GP posterior. Updating the field node by
 node also slows the mixing of the hyperparameters, which depend strongly
 on it: in the vignette, $\rho$ and $\sigma^2$ had effective sample sizes
-of about 80 from 2,000 saved draws.
+of about 80 from 2,000 saved draws. 
 
 These components were developed for, and are already used in, the
 spatially explicit integrated population model (sIPM) of
