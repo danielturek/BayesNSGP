@@ -569,9 +569,11 @@ registerDistributions(list(
 #'
 #' @param x0 Numeric matrix (\eqn{1 \times 2}) or vector of length 2 representing 
 #'   the coordinates of the new prediction location.
-#' @param coords_sorted Numeric matrix (\eqn{M \times 2}) of the observed 
-#'   training locations (for example the sorted coordinates from
-#'   \code{computeNeighbors}); the neighbors of \eqn{x_0} are searched among all rows.
+#'   @param coords_sorted Numeric matrix (M x 2) of the observed training
+#'   locations. Despite the name, the rows do not need to be sorted: row i must
+#'   correspond to column i of w.x0.all. For a model fitted with computeNeighbors(),
+#'   use the sorted coordinates it returns, in the same order as the nodes
+#'   omega[1:M]. The neighbors of x0 are searched among all rows.
 #' @param rho Positive numeric. Length-scale parameter \eqn{\rho}: a scalar, or
 #'   a vector with one value per posterior draw.
 #' @param sigma2 Positive numeric. Marginal variance parameter \eqn{\sigma^2}: a
