@@ -20,7 +20,8 @@ NNGP.pred(
 the coordinates of the new prediction location.}
 
 \item{coords_sorted}{Numeric matrix (\eqn{M \times 2}) of the observed 
-training locations. Output from \code{computeNeighbors}.}
+training locations (for example the sorted coordinates from
+\code{computeNeighbors}); the neighbors of \eqn{x_0} are searched among all rows.}
 
 \item{rho}{Positive numeric. Length-scale parameter \eqn{\rho}: a scalar, or
 a vector with one value per posterior draw.}
@@ -61,10 +62,13 @@ the same location at almost no extra cost by passing a matrix of spatial
 effects (one row per draw) together with vectors of \code{rho} and \code{sigma2}.
 }
 \details{
-The function identifies the \eqn{k} nearest neighbors of \eqn{x_0} from the
-training points that precede it in the x-axis ordering (all of them if there
-are fewer than \eqn{k}). If no training point precedes \eqn{x_0}, the draw
-comes from the marginal distribution \eqn{\mathcal{N}(0, \sigma^2)}.
+The function identifies the \eqn{k} nearest neighbors of \eqn{x_0} among all
+\eqn{M} training locations (all of them if \eqn{M \le k}), as in step 2(a) of
+Algorithm 2 of Finley et al. (2019). No ordering of the training locations is
+needed: the prediction location is a leaf of the graph, with parents among the
+training locations and no children, so it cannot create a cycle. Different
+prediction locations are conditionally independent given the spatial effects
+at the training locations.
 
 The predictive distribution is Gaussian:
 \deqn{w(x_0) \mid \mathbf{w}_{N_0} \sim \mathcal{N}(m, v)}
@@ -78,7 +82,7 @@ defined as:
 Here:
 \itemize{
   \item \eqn{N_0} is the set of indices of the \eqn{k} nearest neighbors of \eqn{x_0} among the observed locations.
-  \item \eqn{\mathbf{w}_{N_0}} is the vector of realizations of the spatial process at those neighbor locations (passed as \code{w.s.x0}).
+  \item \eqn{\mathbf{w}_{N_0}} is the vector of realizations of the spatial process at those neighbor locations (the corresponding entries of \code{w.x0.all}).
   \item \eqn{c} is the \eqn{k \times 1} covariance vector between \eqn{x_0} and its neighbors in \eqn{N_0}.
   \item \eqn{C_{N_0}} is the \eqn{k \times k} covariance matrix among the neighbors in \eqn{N_0}.
 }
@@ -97,9 +101,9 @@ M <- 50
 coords <- matrix(runif(M * 2), ncol = 2)
 w_all <- rnorm(M) # Mock spatial realizations
 
-# coords_sorted and w.x0.all must be aligned to the same x-sorted order
-# that computeNeighbors() would produce, since NNGP.pred() selects
-# neighbors by position in that order.
+# w.x0.all must have one entry per row of coords_sorted, in the same order.
+# (Here we use the x-sorted order that computeNeighbors() produces, but any
+# order works as long as the two are aligned.)
 ord <- order(coords[, 1])
 coords_sorted <- coords[ord, ]
 w_sorted <- w_all[ord]
