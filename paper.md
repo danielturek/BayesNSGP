@@ -171,9 +171,8 @@ node, with the neighbor matrix supplied.
 
 **Prediction** is handled as a post-processing step by `NNGP.pred()`, which
 follows Algorithm 2 of @finley2019efficient: for each new location it
-finds the $k$ nearest training neighbors under the same ordering rule,
-and draws are generated using the resulting univariate conditional
-distribution.
+finds the $k$ nearest of all training locations, and draws are generated using the resulting univariate
+conditional distribution.
 
 # Research impact statement
 

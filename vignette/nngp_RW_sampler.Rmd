@@ -937,9 +937,9 @@ $$\boldsymbol{\omega}_0 \mid \boldsymbol{\omega} \sim \mathcal{N}\left( \boldsym
 
 Evaluating these equations directly requires inverting the dense $N \times N$ matrix $\boldsymbol{K}(X,X)$, which introduces an $\mathcal{O}(N^3)$ computational bottleneck for large datasets.
 
-To circumvent this, `BayesNSGP`'s `NNGP.pred()` function executes prediction by applying the same local conditioning rules used to build the training graph. This function automatically handles coordinate sorting, neighbor selection, and distance calculations internally following **Algorithm 2 of @finley_efficient_2019**. Instead of querying all $N$ training locations, it finds the $k$ nearest training neighbors for each prediction coordinate, evaluating the conditional mean and variance in a lightweight, localized fraction of the time.
+To circumvent this, `BayesNSGP`'s `NNGP.pred()` function executes prediction by conditioning each new location on its nearest training locations. This function automatically handles neighbor selection and distance calculations internally, following **Algorithm 2 of @finley_efficient_2019**. Instead of conditioning on all $N$ training locations, it finds the $k$ nearest of them for each prediction coordinate (the ordering used for fitting is not needed, because a prediction location has no children in the graph), evaluating the conditional mean and variance in a lightweight, localized fraction of the time.
 
-Consequently, prediction scales as $(\mathcal{O}(Pk^3))$, making posterior spatial interpolation feasible even for datasets containing thousands or tens of thousands of locations.
+Consequently, each prediction location costs one pass over the $N$ training distances plus an $\mathcal{O}(k^3)$ solve per posterior draw, instead of the $\mathcal{O}(N^3)$ of the full GP, making posterior spatial interpolation feasible even for datasets containing thousands or tens of thousands of locations.
 
 ### 6.2 Executing the Prediction Loop
 
