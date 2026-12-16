@@ -67,7 +67,7 @@ where $S_s= \{ S(s_i); i =1,\ldots, M \}$ is often called the neighbor set. For 
 
 Importantly, @datta2016hierarchical showed that the effectiveness of the NNGP is largely determined by the number of neighbors specified rather than the specific ordering, particularly for moderate to large neighbor sizes. They demonstrated that $k=(15,20)$ is adequate for most sizes of $M$. Throughout this vignette, we therefore use $k=15$.
 
-Under this construction, the NNGP defines a valid multivariate normal distribution with sparse precision matrix $(\tilde{\boldsymbol{K}}^{-1})$. As a result, model fitting requires only $(\mathcal{O}(Mk^3))$ computations and $(\mathcal{O}(Mk^2))$ memory, while prediction at $(P)$ new locations scales as $(\mathcal{O}(Pk^3))$. Consequently, both fitting and prediction are linear in the number of observed and prediction locations ( $M$ and $P$, respectively).
+Under this construction, the NNGP defines a valid multivariate normal distribution with sparse precision matrix $(\tilde{\boldsymbol{K}}^{-1})$. As a result, model fitting requires only $(\mathcal{O}(Mk^3))$ computations and $(\mathcal{O}(Mk^2))$ memory, while prediction at $(P)$ new locations scales as $(\mathcal{O}(Pk^3))$. Consequently, both fitting and prediction are linear in the number of observed and prediction locations ( $M$ and $P$, respectively). These are the costs of the NNGP itself. The current implementation also stores the dense $M \times M$ distance matrix returned by `computeNeighbors()` and read by `computeAD()`, so its memory use grows as $M^2$, and each prediction location needs one pass over the $M$ training distances.
 
 ### 1.2.1 Sparsity and the Factorized Precision Matrix
 
@@ -872,7 +872,7 @@ RW_time[3] / RWNNGP_time[3]
 
 The results highlight the massive practical utility of `RW_NN_GP`. By combining the mixing properties of single-node updates with highly optimized localized likelihood evaluations, the `RW_NN_GP` sampler is approximately **4.2 times more efficient** than the standard individual `RW` sampler, and orders of magnitude more efficient than the default blocking method.
 
-Note on scalability: The local update costs $\mathcal{O}(k)$ per node, whereas the generic update re-evaluates the full density, so we expect the advantage to grow with the number of locations; we have not benchmarked this beyond N = 900.
+Note on scalability: The arithmetic of a local update is $\mathcal{O}(k^2)$ per node (plus an $\mathcal{O}(M)$ copy of the current field vector), whereas the generic update re-evaluates the full density, so we expect the advantage to grow with the number of locations; we have not benchmarked this beyond N = 900. Memory grows as $M^2$ because of the dense distance matrix.
 
 ### 5.3.4 Validation of Posterior Means
 

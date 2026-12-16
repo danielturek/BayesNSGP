@@ -34,6 +34,8 @@ Neighbor selection follows a Vecchia-type ordering. For each location \eqn{i},
 neighbors are chosen from the set of previously ordered locations \eqn{1, \dots, i-1}.
 
 Distances are computed using \code{sf::st_distance} and depend on the CRS.
+The returned \code{edist_sorted} is a dense \eqn{M \times M} matrix, so memory use
+grows as \eqn{M^2}.
 
 The first location has no neighbors. For the first \eqn{k+1} locations, all previous
 locations are used as neighbors. For subsequent locations, the \eqn{k} nearest
