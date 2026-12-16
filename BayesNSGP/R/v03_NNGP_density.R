@@ -569,7 +569,7 @@ registerDistributions(list(
 #'
 #' @param x0 Numeric matrix (\eqn{1 \times 2}) or vector of length 2 representing 
 #'   the coordinates of the new prediction location.
-#'   @param coords_sorted Numeric matrix (M x 2) of the observed training
+#'  @param coords_sorted Numeric matrix (M x 2) of the observed training
 #'   locations. Despite the name, the rows do not need to be sorted: row i must
 #'   correspond to column i of w.x0.all. For a model fitted with computeNeighbors(),
 #'   use the sorted coordinates it returns, in the same order as the nodes
