@@ -570,7 +570,8 @@ registerDistributions(list(
 #' @param x0 Numeric matrix (\eqn{1 \times 2}) or vector of length 2 representing 
 #'   the coordinates of the new prediction location.
 #' @param coords_sorted Numeric matrix (\eqn{M \times 2}) of the observed 
-#'   training locations. Output from \code{computeNeighbors}.
+#'   training locations (for example the sorted coordinates from
+#'   \code{computeNeighbors}); the neighbors of \eqn{x_0} are searched among all rows.
 #' @param rho Positive numeric. Length-scale parameter \eqn{\rho}: a scalar, or
 #'   a vector with one value per posterior draw.
 #' @param sigma2 Positive numeric. Marginal variance parameter \eqn{\sigma^2}: a
@@ -595,10 +596,13 @@ registerDistributions(list(
 #'   vector with one posterior predictive draw per row of \code{w.x0.all}, at location \eqn{x_0}.
 #'
 #' @details
-#' The function identifies the \eqn{k} nearest neighbors of \eqn{x_0} from the
-#' training points that precede it in the x-axis ordering (all of them if there
-#' are fewer than \eqn{k}). If no training point precedes \eqn{x_0}, the draw
-#' comes from the marginal distribution \eqn{\mathcal{N}(0, \sigma^2)}.
+#' The function identifies the \eqn{k} nearest neighbors of \eqn{x_0} among all
+#' \eqn{M} training locations (all of them if \eqn{M \le k}), as in step 2(a) of
+#' Algorithm 2 of Finley et al. (2019). No ordering of the training locations is
+#' needed: the prediction location is a leaf of the graph, with parents among the
+#' training locations and no children, so it cannot create a cycle. Different
+#' prediction locations are conditionally independent given the spatial effects
+#' at the training locations.
 #' 
 #' The predictive distribution is Gaussian:
 #' \deqn{w(x_0) \mid \mathbf{w}_{N_0} \sim \mathcal{N}(m, v)}
@@ -612,7 +616,7 @@ registerDistributions(list(
 #' Here:
 #' \itemize{
 #'   \item \eqn{N_0} is the set of indices of the \eqn{k} nearest neighbors of \eqn{x_0} among the observed locations.
-#'   \item \eqn{\mathbf{w}_{N_0}} is the vector of realizations of the spatial process at those neighbor locations (passed as \code{w.s.x0}).
+#'   \item \eqn{\mathbf{w}_{N_0}} is the vector of realizations of the spatial process at those neighbor locations (the corresponding entries of \code{w.x0.all}).
 #'   \item \eqn{c} is the \eqn{k \times 1} covariance vector between \eqn{x_0} and its neighbors in \eqn{N_0}.
 #'   \item \eqn{C_{N_0}} is the \eqn{k \times k} covariance matrix among the neighbors in \eqn{N_0}.
 #' }
@@ -637,9 +641,9 @@ registerDistributions(list(
 #' coords <- matrix(runif(M * 2), ncol = 2)
 #' w_all <- rnorm(M) # Mock spatial realizations
 #' 
-#' # coords_sorted and w.x0.all must be aligned to the same x-sorted order
-#' # that computeNeighbors() would produce, since NNGP.pred() selects
-#' # neighbors by position in that order.
+#' # w.x0.all must have one entry per row of coords_sorted, in the same order.
+#' # (Here we use the x-sorted order that computeNeighbors() produces, but any
+#' # order works as long as the two are aligned.)
 #' ord <- order(coords[, 1])
 #' coords_sorted <- coords[ord, ]
 #' w_sorted <- w_all[ord]
@@ -675,28 +679,14 @@ NNGP.pred <- function( x0, coords_sorted, rho, sigma2, w.x0.all, k, proj = NA, d
   sigma2 <- rep_len(sigma2, ndraw)
   a      <- rnorm(ndraw, 0, 1)
   
-  # Position of x0 in the x-sorted order (ties: x0 goes last, as with order())
-  x0.location <- sum(coords_sorted[, 1] <= x0[1]) + 1
-  n.left      <- x0.location - 1   # training points that precede x0
-  
-  # No preceding point: x0 has no neighbors, so the draw is marginal
-  if (n.left == 0) {
-    gp.pred <- sqrt(sigma2) * a
-    return(if (is.matrix(w.x0.all)) gp.pred else gp.pred[1])
-  }
-  
   crs <- if (length(proj) == 1 && is.na(proj)) sf::NA_crs_ else proj
   pts <- function(xy) sf::st_sfc(lapply(seq_len(nrow(xy)), function(i) sf::st_point(xy[i, ])), crs = crs)
   
-  # Distances from x0 to the preceding points; keep the k nearest
-  left <- coords_sorted[seq_len(n.left), , drop = FALSE]
-  d.left <- as.numeric(sf::st_distance(pts(matrix(x0, 1)), pts(left))) / dist.scale
-  if (n.left <= k) {
-    neighbors_idx.x0 <- seq_len(n.left)
-  } else {
-    neighbors_idx.x0 <- order(d.left)[1:k]
-  }
-  neighbors_dist.x0 <- d.left[neighbors_idx.x0]
+  # Step 2(a) of Algorithm 2: the k nearest of ALL M training locations (no ordering
+  # restriction: x0 is a leaf of the graph, so it cannot create a cycle). If k >= M, all are used.
+  d0 <- as.numeric(sf::st_distance(pts(matrix(x0, 1)), pts(coords_sorted))) / dist.scale
+  neighbors_idx.x0 <- if (M <= k) seq_len(M) else order(d0)[1:k]
+  neighbors_dist.x0 <- d0[neighbors_idx.x0]
   nb <- coords_sorted[neighbors_idx.x0, , drop = FALSE]
   neighbors_dist.N0 <- matrix(as.numeric(sf::st_distance(pts(nb))), length(neighbors_idx.x0)) / dist.scale
   

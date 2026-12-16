@@ -43,25 +43,17 @@ test_that("NNGP.pred implements exact simple kriging when all training points ar
 
 
 # ---------------------------------------------------------------------------
-# Reference implementation: the straightforward version of Algorithm 2 that
-# builds the full (M + 1) x (M + 1) distance matrix, as NNGP.pred() did before
-# it was rewritten to search neighbors without forming that matrix.
+# Reference implementation: the straightforward version of step 2 of Algorithm 2
+# (Finley et al. 2019) that builds the full (M + 1) x (M + 1) distance matrix.
+# The neighbors of x0 are its k nearest among ALL M training points.
 # `dfun` maps a coordinate matrix to its distance matrix.
-nngp_pred_reference <- function(x0, coords_sorted, rho, sigma2, w, k, dfun) {
-  M    <- nrow(coords_sorted)
-  allc <- rbind(coords_sorted, x0)
-  o    <- order(allc[, 1])
-  loc  <- which(o == M + 1)
-  cs   <- allc[o, ]
-  D    <- dfun(cs)
-  if (loc <= k + 1) {
-    idx <- seq_len(loc - 1)
-  } else {
-    ord <- order(D[loc, ]); ord <- ord[ord < loc]
-    idx <- ord[1:k]
-  }
-  c0 <- sigma2 * exp(-D[loc, idx] / rho)
-  C  <- sigma2 * exp(-matrix(D[idx, idx], length(idx)) / rho) + diag(1e-6, length(idx))
+nngp_pred_reference <- function(x0, coords, rho, sigma2, w, k, dfun) {
+  M   <- nrow(coords)
+  D   <- dfun(rbind(coords, x0))
+  d0  <- D[M + 1, 1:M]
+  idx <- order(d0)[seq_len(min(k, M))]
+  c0  <- sigma2 * exp(-d0[idx] / rho)
+  C   <- sigma2 * exp(-matrix(D[idx, idx], length(idx)) / rho) + diag(1e-6, length(idx))
   list(m = sum(c0 * solve(C, w[idx])), v = sigma2 - sum(c0 * solve(C, c0)))
 }
 
@@ -73,8 +65,8 @@ test_that("NNGP.pred matches the full-distance-matrix reference (Euclidean)", {
   w <- rnorm(M)
   dfun <- function(cs) as.matrix(dist(cs))
   
-  # one location in the middle (k nearest of many) and one near the left edge
-  # (fewer than k + 1 points precede it, so all of them are neighbors)
+  # one location in the middle and one near the left edge, where some of the k nearest
+  # training points lie to its right (they must be used)
   for (x0 in list(c(0.5, 0.5), c(min(coords[, 1]) + 0.01, 0.3))) {
     ref <- nngp_pred_reference(x0, coords, 0.3, 1.2, w, k, dfun)
     set.seed(1); a <- rnorm(1)
@@ -135,14 +127,40 @@ test_that("NNGP.pred uses proj and dist.scale consistently with computeNeighbors
   expect_false(isTRUE(all.equal(got, deg, tolerance = 1e-3)))
 })
 
-test_that("NNGP.pred draws from N(0, sigma2) when no training point precedes x0", {
+test_that("NNGP.pred uses the k nearest of all training points, also to the right of x0", {
   set.seed(14)
-  M <- 10
+  M <- 10; k <- 3
   coords <- matrix(runif(2 * M, 1, 2), ncol = 2)
   coords <- coords[order(coords[, 1]), ]
-  nd <- 4000
-  draws <- NNGP.pred(c(0, 1.5), coords, rho = rep(0.3, nd), sigma2 = rep(2, nd),
-                     w.x0.all = matrix(rnorm(nd * M), nd, M), k = 3)
-  expect_lt(abs(mean(draws)), 0.15)
-  expect_lt(abs(var(draws) - 2), 0.2)
+  w <- rnorm(M)
+  x0 <- c(0, 1.5)                      # west of every training point
+  ref <- nngp_pred_reference(x0, coords, 0.8, 2, w, k, function(cs) as.matrix(dist(cs)))
+  set.seed(6); a <- rnorm(1)
+  set.seed(6)
+  got <- NNGP.pred(x0, coords, 0.8, 2, w, k)
+  expect_equal(got, ref$m + sqrt(ref$v) * a, tolerance = 1e-6)
+  expect_lt(ref$v, 2)                  # conditional variance is below the marginal one
+})
+
+test_that("NNGP.pred does not depend on the order of the training locations", {
+  set.seed(15)
+  M <- 25; k <- 4
+  coords <- matrix(runif(2 * M), ncol = 2)
+  w <- rnorm(M)
+  perm <- sample(M)
+  x0 <- c(0.4, 0.7)
+  set.seed(7); a <- NNGP.pred(x0, coords, 0.3, 1.5, w, k)
+  set.seed(7); b <- NNGP.pred(x0, coords[perm, ], 0.3, 1.5, w[perm], k)
+  expect_equal(a, b, tolerance = 1e-10)
+})
+
+test_that("NNGP.pred uses all training points when k >= M", {
+  set.seed(16)
+  M <- 5
+  coords <- matrix(runif(2 * M), ncol = 2); w <- rnorm(M)
+  x0 <- c(0.5, 0.5)
+  ref <- nngp_pred_reference(x0, coords, 0.4, 1, w, k = 20, function(cs) as.matrix(dist(cs)))
+  set.seed(8); a <- rnorm(1)
+  set.seed(8)
+  expect_equal(NNGP.pred(x0, coords, 0.4, 1, w, k = 20), ref$m + sqrt(ref$v) * a, tolerance = 1e-6)
 })
