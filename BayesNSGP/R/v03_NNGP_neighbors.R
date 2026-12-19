@@ -187,22 +187,6 @@ displayNeighbors <- function( ind, coords.sorted, neighbor_idx, proj ){
                          coords = c("x", "y"),
                          crs = proj
                      )
-    
-    ##result <- ggplot2::ggplot() +
-    ##    ggplot2::geom_sf(data = coords.sf, pch = 2) +
-    ##    ggplot2::theme_bw(base_size = 14) + 
-    ##    ggplot2::labs(x = "x", y = "y") +
-    ##    ggplot2::geom_sf(data = nlocation, col = "blue") +
-    ##    ggplot2::geom_point(
-    ##                 ggplot2::aes(x = coords[ind, 1], y = coords[ind, 2]),
-    ##                 color = "red",
-    ##                 size = 3
-    ##             ) + 
-    ##    ggplot2::geom_vline(
-    ##                 xintercept = coords[ind, 1],
-    ##                 linetype = "dotted",
-    ##                 linewidth = 1
-    ##             )
 
     result <- ggplot() +
         geom_sf(data = coords.sf, pch = 2) +

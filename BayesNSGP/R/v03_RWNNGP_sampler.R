@@ -516,12 +516,6 @@ sampler_RW_NN_GP <- nimbleFunction(
                 return(numeric(1, 0))
             }
         },
-        ##getScaleHistoryExpanded = function() {                                                 ## scaleHistory
-        ##    scaleHistoryExpanded <- numeric(timesAdapted*adaptInterval, init=FALSE)            ## scaleHistory
-        ##    for(iTA in 1:timesAdapted)                                                         ## scaleHistory
-        ##        for(j in 1:adaptInterval)                                                      ## scaleHistory
-        ##            scaleHistoryExpanded[(iTA-1)*adaptInterval+j] <- scaleHistory[iTA]         ## scaleHistory
-        ##    returnType(double(1)); return(scaleHistoryExpanded) },                             ## scaleHistory
         reset = function() {
             scale <<- scaleOriginal
             timesRan      <<- 0
