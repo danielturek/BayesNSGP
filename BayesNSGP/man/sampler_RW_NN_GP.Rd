@@ -15,8 +15,8 @@ sampler_RW_NN_GP(model, mvSaved, target, control)
 
 \item{control}{A list of control parameters:
 \itemize{
-  \item \code{AD}: Character (default \code{"AD"}). The name of the matrix containing the NNGP coefficients within the NIMBLE model object.
-  \item \code{neighbors.id}: Character (default \code{"neighbors.id"}). The name of the forward neighbor matrix within the NIMBLE model object.
+  \item \code{AD}: Character (default \code{"AD"}). The \emph{name} of the matrix containing the NNGP coefficients within the NIMBLE model object.
+  \item \code{neighbors.id}: \strong{Required}, no default. The neighbor matrix itself (an \eqn{M \times k} numeric matrix), taken from \code{computeNeighbors()$neighbor_idx}. Pass the matrix, not its name: unlike \code{AD} and \code{mu}, it is used directly when the sampler is set up. It must be the same matrix that the model uses as the \code{neighbors.id} argument of \code{dmnorm_NN_GP}.
   \item \code{mu}: Character (default \code{"mu"}). The name of the variable in the NIMBLE model that holds the mean vector of the NNGP node (the \code{mu} argument of \code{dmnorm_NN_GP}). It is subtracted from the field when the residuals are computed, so it may be non-zero.
   \item \code{adaptive}: Logical (default \code{TRUE}). Whether to use an adaptive step-size procedure.
   \item \code{adaptInterval}: Integer (default \code{200}). Number of iterations between adaptive adjustments.

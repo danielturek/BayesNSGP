@@ -757,6 +757,8 @@ median(rb.idRW)
 
 When updating an individual node $\omega_i$, the `RW_NN_GP` sampler only calculates the density changes for that specific node and its immediate directed "children" (the downstream nodes that condition upon it) in the Directed Acyclic Graph (DAG). This cuts the computational cost of an individual node update down to a trivial $\mathcal{O}(k^2)$ operations. As a result, the execution time per MCMC iteration becomes incredibly fast and completely independent of the total number of spatial locations $M$.
 
+In the sampler's `control` list, `AD` is the *name* of the matrix in the model (here `"AD"`), whereas `neighbors.id` is required and is the neighbor matrix *itself* (`computeNeighbors()$neighbor_idx`, here `neighbors.id.train`), not a name.
+
 ```{r}
 #| label: RW_NNGP
 #| eval: TRUE
