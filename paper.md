@@ -42,17 +42,18 @@ this bottleneck by letting each location depend on only a small number,
 $k$, of nearby locations, which yields a valid probability model whose
 density evaluation cost grows linearly in $M$.
 
-This paper describes new NNGP functionality added to the `BayesNSGP`
-package [@risser2020bayesian] for the `NIMBLE` probabilistic programming
-system [@devalpine2017programming]. The additions let a user
-build the neighbor structure for a set of coordinates (`computeNeighbors()`), 
-simulate a spatial surface (`rmnorm_NN_GP()`), insert an NNGP-distributed spatial 
-random effect directly into a hierarchical model written in the BUGS language (`dmnorm_NN_GP()`), 
-sample it with a purpose-built Markov chain Monte Carlo (MCMC) algorithm (`RW_NN_GP`), 
-and predict at unobserved locations (`NNGP.pred()`). The spatial process is formulated as a
-user-defined probability distribution. It can therefore be combined with
-any likelihood expressible in the BUGS language: count, occupancy,
-capture–recapture, disease-prevalence and integrated models.
+This paper describes new NNGP functions added to the `BayesNSGP` package
+[@risser2020bayesian] for the `NIMBLE` probabilistic programming system
+[@devalpine2017programming]. With them, a user can place an NNGP spatial
+random effect directly in a hierarchical model written in the BUGS
+language. The package builds the neighbor structure
+(`computeNeighbors()`), defines the NNGP as a probability distribution
+(`dmnorm_NN_GP()`) and simulates from it (`rmnorm_NN_GP()`). It also
+provides a Markov chain Monte Carlo (MCMC) sampler for the spatial field
+(`RW_NN_GP`) and predicts at unobserved locations (`NNGP.pred()`).
+Because the NNGP is an ordinary distribution in the model, it can be
+combined with any likelihood that BUGS can express, such as count,
+occupancy, capture–recapture, disease-prevalence and integrated models.
 
 # Statement of need
 
@@ -61,23 +62,18 @@ non-Gaussian: counts, detections and survival outcomes are observed, and
 a latent spatial field enters through a link function. In this setting
 the spatial random effects cannot be integrated out analytically, so an
 MCMC algorithm fitting the model must update the entire field at every
-iteration. Two issues then need attention. First, evaluating the spatial
-density is $\mathcal{O}(M^3)$ using a full GP model. Second, the
-sampling algorithm matters as much as the GP density itself. The
-`NIMBLE` package provides conditional autoregressive distributions for
-areal data, but no GP approximation for point-referenced data, and its
-automatic sampler assignment is necessarily generic: a multivariate node
-receives a block Metropolis-Hastings random-walk sampler. This default
-is not tailored to a high-dimensional spatial field, where joint
-proposals are rarely accepted.
+iteration. This raises two problems. First, evaluating a full GP density
+costs $\mathcal{O}(M^3)$, and `NIMBLE` provides no GP approximation
+for point-referenced data. Second, `NIMBLE`'s default sampler mixes poorly
+for a spatial field: it assigns one block Metropolis-Hastings
+random-walk sampler to the whole field, and in a high-dimensional field
+such joint proposals are rarely accepted.
 
-
-A fast density alone is not sufficient: an efficient sampler is needed too,
-and implementations that provide both are generally tied to a specific model family. 
-The components described here target researchers who need a scalable spatial random effect 
-inside a larger, custom hierarchical model, one that is statistically sound 
-with respect to the NNGP model and computationally efficient.
-
+Implementations that solve both problems are generally tied to a
+specific model family. The components described here target researchers
+who need a scalable spatial random effect inside a larger, custom
+hierarchical model, one that is statistically sound with respect to the
+NNGP model and computationally efficient.
 
 # State of the field
 
@@ -101,26 +97,37 @@ be placed in a user-written hierarchical model. `nimbleHMC`
 [@turek2024nimblehmc] adds Hamiltonian Monte Carlo samplers to `NIMBLE`
 for continuous nodes; they need derivatives of the model calculations,
 which the NNGP distributions in `BayesNSGP` do not yet provide. The
-`RW_NN_GP` sampler described below needs no derivatives and works in any `NIMBLE` model.
+`RW_NN_GP` sampler described below needs no derivatives and works in any
+`NIMBLE` model.
+
 
 `BayesNSGP` [@risser2020bayesian] already contains an NNGP
 approximation, available through `nsgpModel()` for (non)stationary GP
-regression, where `dmnorm_nngp()` serves as the likelihood of the
-observed response. `nsgpPredict()` supports this likelihood but operates
-on a fitted `nsgpModel()` object. When the observation model is
-non-Gaussian the process must remain a latent field, which calls for a
-density that can be evaluated on a latent node, a simulator, a suitable
-sampler and a prediction algorithm that conditions on posterior draws; a
-user who writes such a model by hand with the existing density receives
+regression. There the spatial process is integrated out and
+`dmnorm_nngp()` serves as the likelihood of the observed response.
+`nsgpPredict()` works only on models built by `nsgpModel()`, and the
+package has no simulator for an NNGP field. When the observation model
+is non-Gaussian, the process must remain a latent field, and a user who
+writes such a model by hand with the existing density receives
 `NIMBLE`'s default block sampler. Rather than create a competing
 package, we contribute to `BayesNSGP` a complementary, user-facing layer
-for the stationary case, to be composed by hand inside BUGS code,
-together with the simulation, sampling and prediction machinery that a
-latent-field formulation requires. The new functions coexist with the
-package's existing functions.
+for the stationary case, to be composed by hand inside BUGS code. It
+covers the whole latent-field workflow: neighbor construction, a density
+for the latent node, simulation, sampling and prediction.
 
 # Software design
 
+The contribution consists of four groups of functions (Table 1),
+described below.
+
+| Group | Functions | Purpose |
+|:------------------|:----------------------------|:-----------------------|
+| Neighbor structure | `computeNeighbors()`, `displayNeighbors()`, `computeAD()` | Order the locations, find neighbors, compute NNGP weights and variances |
+| Latent-field distribution | `dmnorm_NN_GP()`, `rmnorm_NN_GP()` | Evaluate and simulate the NNGP in BUGS code |
+| Sampling | `RW_NN_GP` sampler | Update the field one node at a time |
+| Prediction | `NNGP.pred()` | Predict at new locations from posterior draws |
+
+: The NNGP functions added to `BayesNSGP`, by group.
 
 **A compressed representation instead of sparse matrices.** The NNGP
 implies a sparse Cholesky decomposition of the precision matrix
@@ -137,7 +144,7 @@ because `computeAD()` is a `nimbleFunction`, lets the weights be a
 deterministic node that is recomputed whenever the range or variance
 parameter is updated.
 
-**The process as a distribution, not a wrapper.**
+**The latent field as a user-defined distribution.**
 `dmnorm_NN_GP(mu, AD, neighbors.id)` is registered as a user-defined
 multivariate distribution for the latent spatial field
 $\boldsymbol{\omega} = (\omega_1, \ldots, \omega_M)$, evaluating the
@@ -148,15 +155,14 @@ structures themselves — `computeNeighbors()` returns coordinates sorted
 along the horizontal axis [@vecchia1988estimation], a distance matrix,
 neighbor indices, neighbor distances and the sorting permutation
 (`$order`). Sorting is exposed rather than hidden precisely because the
-user must remap their response vector to the sorted order, and automatic (under the hood) sorting introduces
-potential for error. Distances are computed through `sf`
-[@pebesma2018simple], so projected or geographic coordinate reference
-systems are both supported. `rmnorm_NN_GP()` simulates the field
-sequentially in $\mathcal{O}(Mk)$ operations [@datta2022nearest],
-drawing each value from its conditional distribution given its
-neighbors. Simulating a GP in the usual way costs $\mathcal{O}(M^3)$, so
-this is a practical advantage in itself as well as a source of MCMC
-starting values.
+user must remap their response vector to the sorted order, and automatic
+(under the hood) sorting introduces potential for error. Distances are
+computed through `sf` [@pebesma2018simple], so projected or geographic
+coordinate reference systems are both supported. `rmnorm_NN_GP()`
+simulates the field sequentially in $\mathcal{O}(Mk)$ operations
+[@datta2022nearest], drawing each value from its conditional
+distribution given its neighbors, instead of the $\mathcal{O}(M^3)$ of a
+full GP; it also provides MCMC starting values.
 
 **A sampler that exploits the directed acyclic graph.** A generic scalar
 random-walk sampler must reevaluate the full spatial density after each
@@ -165,14 +171,14 @@ individual scalar proposal, which is $\mathcal{O}(M)$.
 only its own conditional density and those of its *reverse* neighbors —
 the nodes that condition on it. This local graph is resolved once, at
 MCMC configuration time, so the arithmetic of each compiled update is
-$\mathcal{O}(k^2)$, independent of $M$. Proposal scales adapt
-following @shaby2011exploring. The sampler must be assigned node by
-node, with the neighbor matrix supplied.
+$\mathcal{O}(k^2)$, independent of $M$. Proposal scales adapt following
+@shaby2011exploring. The sampler must be assigned node by node, with the
+neighbor matrix supplied.
 
-**Prediction** is handled as a post-processing step by `NNGP.pred()`, which
-follows Algorithm 2 of @finley2019efficient: for each new location it
-finds the $k$ nearest of all training locations, and draws are generated using the resulting univariate
-conditional distribution.
+**Prediction** is handled as a post-processing step by `NNGP.pred()`,
+which follows Algorithm 2 of @finley2019efficient: for each new location
+it finds the $k$ nearest of all training locations, and draws are
+generated using the resulting univariate conditional distribution.
 
 # Research impact statement
 
@@ -191,12 +197,12 @@ reproduces the chain of the scalar sampler, so the effective sample size
 of every node is identical and it is 4.2 times faster. Posterior means
 were therefore the same (median relative bias $-0.091$ for both), and
 out-of-sample predictive counts at the 100 held-out locations had a
-median relative bias of $0.027$. The
-NNGP approximates the full Gaussian process, and `RW_NN_GP` targets the
-NNGP posterior, not the full-GP posterior. Updating the field node by
-node also slows the mixing of the hyperparameters, which depend strongly
-on it: in the vignette, $\rho$ and $\sigma^2$ had effective sample sizes
-of about 80 from 2,000 saved draws. 
+median relative bias of $0.041$. The NNGP approximates the full Gaussian
+process, and `RW_NN_GP` targets the NNGP posterior, not the full-GP
+posterior. Updating the field node by node also slows the mixing of the
+hyperparameters, which depend strongly on it: in the vignette, $\rho$
+and $\sigma^2$ had effective sample sizes of about 80 from 2,000 saved
+draws.
 
 These components were developed for, and are already used in, the
 spatially explicit integrated population model (sIPM) of
