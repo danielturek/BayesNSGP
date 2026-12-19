@@ -15,13 +15,19 @@ computeNeighbors(coords, k, proj)
 (e.g., 4326) or a CRS object compatible with \code{sf}.}
 }
 \value{
-A list with components:
+A list with components. All components except \code{order} are in the
+\emph{sorted} order (row \eqn{i} is the \eqn{i}-th location after sorting by
+x-coordinate), not in the order of the input \code{coords}:
 \describe{
   \item{coords_sorted}{Matrix of coordinates sorted by x-coordinate}
   \item{edist_sorted}{Matrix (\eqn{M \times M}) of pairwise distances between sorted coordinates}
   \item{neighbors}{Binary matrix (\eqn{M \times M}) indicating neighbor relationships}
-  \item{neighbor_idx}{Matrix (\eqn{M \times k}) of neighbor indices for each location}
+  \item{neighbor_idx}{Matrix (\eqn{M \times k}) of neighbor indices for each location; the
+    indices refer to rows of the sorted order}
   \item{neighbors_dist}{Matrix (\eqn{M \times k}) of distances to neighbors}
+  \item{order}{Integer vector of length \eqn{M}: the permutation that sorts the input, so that
+    \code{coords_sorted} equals \code{coords[order, ]}. Row \eqn{i} of the sorted order is
+    row \code{order[i]} of the input.}
 }
 }
 \description{
@@ -29,6 +35,18 @@ Computes ordered neighbor sets based on Vecchia's approximation for a set of spa
 Locations are first ordered by their x-coordinate, and neighbors are selected from previously
 ordered locations.
 }
+\section{Reordering your data}{
+
+Every data vector or matrix that is tied to the locations (the response, covariates, the mean
+vector, initial values) must be reordered in the same way before it is used with the other
+outputs. With \code{nb <- computeNeighbors(coords, k, proj)}, use \code{y_sorted <- y[nb$order]}
+(or \code{X[nb$order, , drop = FALSE]} for a matrix). The sorted order is also the order of the
+nodes \code{omega[1:M]} in the model, so results are indexed in the sorted order. To map
+something from the sorted order back to the input order, use
+\code{x_input <- x_sorted[order(nb$order)]} (equivalently \code{x_input[nb$order] <- x_sorted}).
+Forgetting this step pairs observations with the wrong spatial effects without any error.
+}
+
 \details{
 Neighbor selection follows a Vecchia-type ordering. For each location \eqn{i},
 neighbors are chosen from the set of previously ordered locations \eqn{1, \dots, i-1}.
@@ -44,6 +62,12 @@ neighbors among previously ordered points are selected.
 \examples{
 coords <- matrix(runif(40), ncol = 2)
 res <- computeNeighbors(coords, k = 5, proj = 4326)
+
+# reorder data that belong to the input locations in the same way
+y <- rnorm(20)
+y_sorted <- y[res$order]
+# and map a vector from the sorted order back to the input order
+stopifnot(all.equal(y_sorted[order(res$order)], y))
 
 }
 \seealso{
