@@ -151,3 +151,31 @@ test_that("sampler_RW_NN_GP stops with a clear message if the target is not a si
   conf$addSampler(target = "omega", type = "RW_NN_GP", control = list(AD = "AD", neighbors.id = s$n.id, mu = "mu"))
   expect_error(nimble::buildMCMC(conf), "single indexed node")
 })
+
+## neighbors.id must be the neighbor matrix itself; clear errors otherwise
+nngp_config_with_control <- function(control) {
+  s <- nngp_test_setup(); M <- s$M; k <- s$k
+  code <- nimble::nimbleCode({
+    AD[1:N, 1:(k + 1)] <- computeAD(edist[1:N, 1:N], nid.dist[1:N, 1:(k + 1)], n.id[1:N, 1:k], rho0, sigma20, k)
+    omega[1:N] ~ dmnorm_NN_GP(mu[1:N], AD[1:N, 1:(k + 1)], n.id[1:N, 1:k])
+    for (i in 1:N) y[i] ~ dnorm(omega[i], sd = 0.5)
+  })
+  consts <- list(N = M, k = k, edist = s$edist, nid.dist = s$nid.dist, n.id = s$n.id,
+                 rho0 = 0.3, sigma20 = 1, mu = rep(0, M))
+  model <- nimble::nimbleModel(code, constants = consts, data = list(y = rnorm(M)), inits = list(omega = rep(0, M)))
+  conf <- nimble::configureMCMC(model); conf$removeSamplers("omega")
+  conf$addSampler(target = "omega[5]", type = "RW_NN_GP", control = control)
+  conf
+}
+
+test_that("sampler_RW_NN_GP stops with a clear message if neighbors.id is a name", {
+  skip_on_cran(); skip_if_not_installed("nimble")
+  conf <- nngp_config_with_control(list(AD = "AD", neighbors.id = "n.id", mu = "mu"))
+  expect_error(nimble::buildMCMC(conf), "neighbor matrix itself")
+})
+
+test_that("sampler_RW_NN_GP stops with a clear message if neighbors.id is missing", {
+  skip_on_cran(); skip_if_not_installed("nimble")
+  conf <- nngp_config_with_control(list(AD = "AD", mu = "mu"))
+  expect_error(nimble::buildMCMC(conf), "neighbors.id is required")
+})
