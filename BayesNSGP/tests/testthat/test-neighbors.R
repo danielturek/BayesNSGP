@@ -27,3 +27,42 @@ test_that("computeNeighbors returns a well-formed Vecchia-type ordering", {
     expect_length(unique(idx), k)
   }
 })
+
+test_that("computeNeighbors returns the permutation that sorts the input", {
+  set.seed(4)
+  M <- 25; k <- 4
+  coords <- matrix(runif(2 * M), ncol = 2)
+  y <- rnorm(M)
+  nb <- computeNeighbors(coords, k = k, proj = 4326)
+
+  # `order` is a permutation of 1:M and reproduces the sorted coordinates
+  expect_equal(sort(nb$order), 1:M)
+  expect_equal(unname(coords[nb$order, ]), unname(as.matrix(nb$coords_sorted)))
+
+  # the sorted data can be mapped back to the input order
+  y_sorted <- y[nb$order]
+  expect_equal(y_sorted[order(nb$order)], y)
+  back <- numeric(M); back[nb$order] <- y_sorted
+  expect_equal(back, y)
+
+  # distances in the sorted order agree with distances computed on reordered input
+  d_in <- as.matrix(sf::st_distance(sf::st_as_sf(data.frame(x = coords[, 1], y = coords[, 2]),
+                                                 coords = c("x", "y"), crs = 4326)))
+  expect_equal(unname(nb$edist_sorted), unname(d_in[nb$order, nb$order]), tolerance = 1e-8)
+})
+
+test_that("order agrees with an id column carried through the sorting (vignette approach)", {
+  set.seed(5)
+  M <- 20; k <- 3
+  df <- data.frame(x = runif(M), y = runif(M), id = 1:M)
+  y <- rnorm(M)
+  nb <- computeNeighbors(df, k = k, proj = 4326)
+  expect_equal(nb$order, nb$coords_sorted$id)
+  expect_equal(y[nb$order], y[match(nb$coords_sorted$id, df$id)])
+})
+
+test_that("order is stable for ties in the x-coordinate", {
+  coords <- cbind(x = c(2, 1, 1, 3, 1), y = c(0.1, 0.2, 0.3, 0.4, 0.5))
+  nb <- computeNeighbors(coords, k = 2, proj = 4326)
+  expect_equal(nb$order, c(2, 3, 5, 1, 4))   # ties keep their input order
+})

@@ -146,9 +146,9 @@ log-density as a sum of standardised conditional residuals via
 trade-off is that the user must construct and pass the neighbor
 structures themselves — `computeNeighbors()` returns coordinates sorted
 along the horizontal axis [@vecchia1988estimation], a distance matrix,
-neighbor indices and neighbor distances. Sorting is exposed rather than
-hidden precisely because the user must remap their response vector to
-the sorted order, and automatic (under the hood) sorting introduces
+neighbor indices, neighbor distances and the sorting permutation
+(`$order`). Sorting is exposed rather than hidden precisely because the
+user must remap their response vector to the sorted order, and automatic (under the hood) sorting introduces
 potential for error. Distances are computed through `sf`
 [@pebesma2018simple], so projected or geographic coordinate reference
 systems are both supported. `rmnorm_NN_GP()` simulates the field

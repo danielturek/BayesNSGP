@@ -211,7 +211,7 @@ str(Neighbors_full)
 
 `computeNeighbors()` produces several structures that are required to simulate the spatial random effects $\boldsymbol\omega$ and for model fitting in the NIMBLE model:
 
-- `coords_sorted`: The matrix of coordinates, reordered sequentially by their horizontal positions.
+- `coords_sorted`: The matrix of coordinates, reordered sequentially by their horizontal positions. All the structures below are in this sorted order, not in the order of the input `coords`.
 
 - `edist_sorted`: Matrix ($M \times M$) of pairwise distances between sorted coordinates
 
@@ -220,6 +220,8 @@ str(Neighbors_full)
 - `neighbor_idx`: Matrix ($M\times K$) where row $i$ lists the sorted row-indices of the 15 chosen neighbors for that location.
 
 - `neighbors_dist`: Matrix ($M\times K$) matrix storing the euclidean distances from each node to its respective neighbors.
+
+- `order`: The permutation that sorts the input, so that `coords_sorted` is `coords[order, ]`. Any data that belong to the locations (such as the response `y`) must be reordered the same way before fitting: `y_sorted <- y[Neighbors$order]`. To map a vector from the sorted order back to the input order, use `x_sorted[order(Neighbors$order)]`.
 
 Using the `displayNeighbors()` function, we can visually inspect the DAG layout for the 500th location. The red triangle indicates the focal location, while the blue triangles represent its selected neighbors. Due to the ordering constraint, only locations that precede it in the sequence are eligible as neighbors. As a result, its candidate neighborhood is restricted on the right-hand side, and closer geometrically adjacent locations that appear later in the ordering (i.e., further along the horizontal gradient) cannot be selected.
 
@@ -358,7 +360,7 @@ With our simulated data ready, we can now fit the spatial Poisson GLM using the 
 
 ## 4.1 Subsetting the Training Data
 
-When we re-run `computeNeighbors()` on the training coordinates, the function will sort the locations along the horizontal axis. Because this changes the row order of our training coordinates, we must be careful to map our response vector `y` using the newly sorted location IDs. This ensures that the counts $y_i$ perfectly align with the spatial random effects $\omega_i$.
+When we re-run `computeNeighbors()` on the training coordinates, the function will sort the locations along the horizontal axis. Because this changes the row order of our training coordinates, we must be careful to map our response vector `y` using the newly sorted location IDs (or, equivalently, the `order` returned by `computeNeighbors()`). This ensures that the counts $y_i$ perfectly align with the spatial random effects $\omega_i$.
 
 ```{r}
 #| label: subset_train
@@ -378,6 +380,10 @@ neighbors.id.train  <- Neighbors_train$neighbor_idx
 # 3. CRITICAL: Match counts to the newly sorted training graph row order using unique IDs
 sorted_train_ids <- Neighbors_train$coords_sorted$id
 y.train <- y.df$counts[match(sorted_train_ids, y.df$id)]
+
+# The same result from the permutation returned by computeNeighbors()
+# (y in the row order of coords.train.raw, reordered by `order`)
+stopifnot(identical(y.train, y.df$counts[match(coords.train.raw$id, y.df$id)][Neighbors_train$order]))
 ```
 
 ## 4.2 Building the BUGS Code
