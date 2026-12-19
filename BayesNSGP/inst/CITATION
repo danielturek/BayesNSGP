@@ -1,0 +1,19 @@
+bibentry(
+  bibtype = "Article",
+  header  = "To cite the nonstationary Gaussian process models in BayesNSGP, please use:",
+  title   = "Bayesian inference for high-dimensional nonstationary Gaussian processes",
+  author  = c(person("Mark D.", "Risser"), person("Daniel", "Turek")),
+  journal = "Journal of Statistical Computation and Simulation",
+  year    = "2020",
+  doi     = "10.1080/00949655.2020.1792472"
+)
+
+bibentry(
+  bibtype = "Article",
+  header  = "To cite the nearest-neighbor Gaussian process components (computeNeighbors, dmnorm_NN_GP, rmnorm_NN_GP, the RW_NN_GP sampler and NNGP.pred), please also use:",
+  title   = "Nearest-neighbor {G}aussian processes for {B}ayesian hierarchical models in {NIMBLE}: Scalable densities, samplers and prediction in {BayesNSGP}",
+  author  = c(person("Fabian R.", "Ketwaroo"), person("Daniel", "Turek")),
+  journal = "Journal of Open Source Software",
+  year    = "2026",
+  note    = "Submitted"
+)
