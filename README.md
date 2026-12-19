@@ -1,5 +1,6 @@
 # BayesNSGP
 
+[![CRAN status](https://www.r-pkg.org/badges/version/BayesNSGP)](https://CRAN.R-project.org/package=BayesNSGP)
 [![tests](https://github.com/danielturek/BayesNSGP/actions/workflows/tests.yaml/badge.svg)](https://github.com/danielturek/BayesNSGP/actions/workflows/tests.yaml)
 
 R package for Bayesian analysis of non-stationary Gaussian processes using NIMBLE.
@@ -22,8 +23,8 @@ likelihood of the observed data:
   be placed on a latent node in BUGS model code, and a simulator that draws a realisation of
   the field in O(Mk) operations
 * **A purpose-built Metropolis-Hastings sampler** — updates the field one node at a time by
-  exploiting the NNGP graph, so the cost of each update is independent of the number of
-  locations
+  exploiting the NNGP graph, so the arithmetic of each update is O(k²) rather than a full
+  re-evaluation of the density
 * **Posterior prediction at unobserved locations** — conditioning on posterior draws of the
   latent field
 
@@ -125,9 +126,14 @@ devtools::test("BayesNSGP")
 ```
 
 The full package check, which includes the tests, is `R CMD build BayesNSGP` followed by
-`R CMD check BayesNSGP_*.tar.gz`. The tests call the NNGP functions uncompiled, so they do not
-compile any NIMBLE models. Whether the `RW_NN_GP` sampler recovers the correct posterior is
-checked by the benchmark in the worked example rather than by the test suite.
+`R CMD check BayesNSGP_*.tar.gz`. The tests include compiled checks that the `RW_NN_GP`
+sampler recovers the exact Gaussian posterior and reproduces the chain of NIMBLE's generic
+random-walk sampler; these compile NIMBLE models and are skipped on CRAN.
+
+## Changes between versions
+
+See [NEWS.md](BayesNSGP/NEWS.md) for new features, bug fixes and breaking changes in each
+release.
 
 ## Getting help and contributing
 
@@ -140,6 +146,7 @@ Maintainer: Daniel Turek (danielturek@gmail.com).
 
 ## Citation
 
+Run `citation("BayesNSGP")` in R, or use the "Cite this repository" button on GitHub.
 If you use the package, please cite:
 
 Risser, M. D. and Turek, D. (2020). Bayesian inference for high-dimensional nonstationary
@@ -147,7 +154,7 @@ Gaussian processes. *Journal of Statistical Computation and Simulation*.
 [doi:10.1080/00949655.2020.1792472](https://doi.org/10.1080/00949655.2020.1792472)
 
 If you use the NNGP components specifically (neighbor-structure construction (`computeNeighbors`), the latent-field
-density (`dnorm_NN_GP`) and simulator (`rnorm_NN_GP`), the `RW_NN_GP` sampler, or posterior prediction (`NNGP.pred`)), please also cite:
+density (`dmnorm_NN_GP`) and simulator (`rmnorm_NN_GP`), the `RW_NN_GP` sampler, or posterior prediction (`NNGP.pred`)), please also cite:
 
 Ketwaroo, F. R. and Turek, D. (2026). Nearest-neighbor Gaussian processes for Bayesian
 hierarchical models in NIMBLE: Scalable densities, samplers and prediction in BayesNSGP.

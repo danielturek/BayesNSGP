@@ -12,6 +12,8 @@ Imports: FNN,Matrix,methods,StatMatch,sf,ggplot2
 Suggests: testthat (>= 3.0.0), tidyverse, coda, MCMCvis
 Config/testthat/edition: 3
 License: GPL-3
+URL: https://github.com/danielturek/BayesNSGP
+BugReports: https://github.com/danielturek/BayesNSGP/issues
 Encoding: UTF-8
 Config/roxygen2/version: 8.1.0
 RoxygenNote: 7.3.2

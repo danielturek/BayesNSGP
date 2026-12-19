@@ -1,0 +1,44 @@
+cff-version: 1.2.0
+message: "If you use BayesNSGP, please cite the articles below."
+title: "BayesNSGP: Bayesian Analysis of Non-Stationary Gaussian Process Models"
+type: software
+license: GPL-3.0-only
+repository-code: "https://github.com/danielturek/BayesNSGP"
+url: "https://CRAN.R-project.org/package=BayesNSGP"
+authors:
+  - family-names: Turek
+    given-names: Daniel
+    orcid: "https://orcid.org/0000-0002-1453-1908"
+  - family-names: Risser
+    given-names: Mark D.
+  - family-names: Ketwaroo
+    given-names: Fabian R.
+    orcid: "https://orcid.org/0009-0007-8540-5208"
+preferred-citation:
+  type: article
+  title: "Nearest-neighbor Gaussian processes for Bayesian hierarchical models in NIMBLE: Scalable densities, samplers and prediction in BayesNSGP"
+  authors:
+    - family-names: Ketwaroo
+      given-names: Fabian R.
+      orcid: "https://orcid.org/0009-0007-8540-5208"
+    - family-names: Turek
+      given-names: Daniel
+      orcid: "https://orcid.org/0000-0002-1453-1908"
+  journal: "Journal of Open Source Software"
+  year: 2026
+  notes: "Submitted"
+references:
+  - type: article
+    title: "Bayesian inference for high-dimensional nonstationary Gaussian processes"
+    authors:
+      - family-names: Risser
+        given-names: Mark D.
+      - family-names: Turek
+        given-names: Daniel
+    journal: "Journal of Statistical Computation and Simulation"
+    volume: 90
+    number: 16
+    pages: 2902--2928
+    year: 2020
+    publisher: Taylor & Francis
+    doi: "10.1080/00949655.2020.1792472"
