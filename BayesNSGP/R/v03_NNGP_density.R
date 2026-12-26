@@ -55,7 +55,9 @@ expcov <- nimbleFunction(
     
     
     return(result)
-  })
+  },
+  buildDerivs = list(run = list(ignore = c("m", "n")))
+  )
 
 
 #================================================
@@ -110,7 +112,8 @@ computeC <- nimbleFunction(
     C[ k1+1, k1+1 ] <- C[ k1+1, k1+1 ] + 1e-06 # add nugget for computational stability
     return(C)
     
-  }
+  },
+  buildDerivs = list(run = list(ignore = c("k1")))
 )
 
 
@@ -206,7 +209,7 @@ computeC <- nimbleFunction(
 #' 
 #' @export
 computeAD <- nimbleFunction(
-  run = function( edist = double(2), nid.dist = double(2), neighbors.id = double(2), rho = double(0), sigma2 = double(0), k = double(0)   ){
+  run = function( edist = double(2), nid.dist = double(2), neighbors.id = double(2), rho = double(0), sigma2 = double(0), k = integer(0)   ){
     returnType(double(2))
     
     # calculate A and D
@@ -223,7 +226,9 @@ computeAD <- nimbleFunction(
         
         # Select neighbors of i
         n.id <- neighbors.id[i+1, 1:k1 ]
-        bdist <- edist[n.id, n.id] # distance between neighbors of i
+        bdist <- matrix(0, k1, k1)
+        for (a in 1:k1) for (b in 1:k1)  bdist[a, b] <- edist[n.id[a], n.id[b]] # distance between neighbors of i
+        
         ndist <- nid.dist[i+1, 1:(k1+1)] # distance between i and its neighbors
         C <- computeC(bdist, ndist , rho, sigma2 )
         
@@ -237,8 +242,9 @@ computeAD <- nimbleFunction(
         
         # Select neighbors of i
         n.id <- neighbors.id[i+1, 1:k1 ]
+        bdist <- matrix(0, k1, k1)
+        for (a in 1:k1) for (b in 1:k1)  bdist[a, b] <- edist[n.id[a], n.id[b]] # distance between neighbors of i
         
-        bdist <- edist[n.id, n.id] # distance between neighbors of i
         ndist <- nid.dist[i+1, 1:(k1+1)] # distance between i and its neighbors
         C <- computeC(bdist, ndist , rho, sigma2 )
         
@@ -251,7 +257,10 @@ computeAD <- nimbleFunction(
     
     return(AD)
     
-  }
+  },
+  
+  buildDerivs = list(run = list(ignore = c("N", "k1", "i", "a", "b")))
+  
 )
 
 
@@ -328,12 +337,19 @@ computeQF <- nimbleFunction(
     
     for(i in 2:N) { 
       if(i <= k) k1 <- i-1 else k1 <- k
-      qf = qf + (u[i] - inprod(AD[i,1:k1], u[neighbors.id[i,1:k1]]))*(v[i] - inprod(AD[i, 1:k1 ], v[neighbors.id[i,1:k1] ]))/AD[i,k+1] 
+       pu <- 0; pv <- 0
+      for (j in 1:k1) {
+        pu <- pu + AD[i,j] * u[neighbors.id[i,j]]
+        pv <- pv + AD[i,j] * v[neighbors.id[i,j]]
+      }
+      qf <- qf + (u[i] - pu) * (v[i] - pv) / AD[i,k+1]
     }
     
     return(qf)
     
-  }
+  },
+  
+  buildDerivs = list(run = list(ignore = c("N", "k", "k1", "i", "j")))
 )
 
 
@@ -536,7 +552,10 @@ dmnorm_NN_GP <- nimbleFunction(
     if(log)return(loglik)
     return(exp(loglik))
     
-  }
+  },
+  
+  buildDerivs = list(run = list(ignore = c("N", "M")))
+  
 )
 
 
